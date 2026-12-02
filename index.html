@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f4c81">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Resmi Asistan">
+  <title>Resmi Asistan — UYAP, e-Devlet, e-Nabız & Gmail AI</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icon.svg" alt="Resmi Asistan" class="brand-icon">
+        <div class="brand-text">
+          <h1>Resmi Asistan</h1>
+          <p>UYAP · e-Devlet · e-Nabız · Gmail</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="apiStatusPill" class="status-pill status-pill--muted" title="OpenAI API Durumu">API: Yerel Mod</span>
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Temayı Değiştir" title="Açık / Koyu Tema">
+          <span aria-hidden="true">◐</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- SEKME 1: ANALİZ -->
+      <section id="tab-analyze" class="tab-panel active" aria-labelledby="nav-analyze">
+        <div class="card hero-notice">
+          <div class="hero-notice__title">iPhone 14 Akıllı Belge ve Bildirim Analizi</div>
+          <p class="hero-notice__desc">
+            UYAP, e-Devlet, e-Nabız veya Gmail üzerinden gelen bir bildirimi, PDF'i ya da ekran görüntüsünü paylaşın;
+            önemli tarihleri, tutarları ve yapmanız gereken adımları anında çıkaralım.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="section-label">1. Kaynak Seçin</div>
+          <div class="source-grid" role="radiogroup" aria-label="Bildirim Kaynağı">
+            <button type="button" class="source-chip active" data-source="uyap">
+              <span class="source-chip__icon">⚖️</span>
+              <span class="source-chip__label">UYAP</span>
+            </button>
+            <button type="button" class="source-chip" data-source="edevlet">
+              <span class="source-chip__icon">🏛️</span>
+              <span class="source-chip__label">e-Devlet</span>
+            </button>
+            <button type="button" class="source-chip" data-source="enabiz">
+              <span class="source-chip__icon">🩺</span>
+              <span class="source-chip__label">e-Nabız</span>
+            </button>
+            <button type="button" class="source-chip" data-source="gmail">
+              <span class="source-chip__icon">✉️</span>
+              <span class="source-chip__label">Gmail / SMS</span>
+            </button>
+          </div>
+
+          <div class="demo-row">
+            <span class="demo-row__label">Hızlı Test Örnekleri:</span>
+            <button type="button" id="demoUyapBtn" class="chip-btn">Örnek UYAP</button>
+            <button type="button" id="demoEdevletBtn" class="chip-btn">Örnek e-Devlet</button>
+            <button type="button" id="demoEnabizBtn" class="chip-btn">Örnek e-Nabız</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-header-row">
+            <label for="contentInput" class="section-label">2. Bildirim Metni veya Belge</label>
+            <div class="inline-actions">
+              <button type="button" id="pasteBtn" class="text-btn">Panodan Yapıştır</button>
+              <button type="button" id="clearInputBtn" class="text-btn text-btn--danger">Temizle</button>
+            </div>
+          </div>
+
+          <label for="fileInput" class="upload-zone">
+            <input id="fileInput" type="file" accept=".pdf,.txt,.png,.jpg,.jpeg,.webp,image/*,application/pdf" multiple hidden>
+            <span class="upload-zone__icon">📎</span>
+            <span class="upload-zone__text">PDF, Ekran Görüntüsü veya Metin Dosyası Ekle</span>
+            <span class="upload-zone__sub">iPhone Dosyalar / Fotoğraflar'dan seçebilirsiniz</span>
+          </label>
+          <div id="fileChipList" class="file-chip-list"></div>
+
+          <textarea
+            id="contentInput"
+            rows="6"
+            placeholder="Örn: UYAP SMS bildirimi, e-Devlet belge metni, e-Nabız tahlil sonucu veya e-posta içeriğini buraya yapıştırın..."
+          ></textarea>
+
+          <label for="questionInput" class="section-label mt-12">3. Sormak İstediğiniz Soru (İsteğe Bağlı)</label>
+          <input
+            id="questionInput"
+            type="text"
+            placeholder="Örn: Son itiraz tarihim ne zaman? Ne yapmalıyım?"
+          >
+
+          <button type="button" id="analyzeBtn" class="primary-btn mt-14">
+            <span id="analyzeBtnText">Analiz Et</span>
+          </button>
+          <p id="modeHint" class="helper-text">
+            OpenAI API anahtarı girilmediyse yerel ön-analiz yapılır ve ChatGPT'ye tek dokunuşla yapıştırabileceğiniz uzman istem hazırlanır.
+          </p>
+        </div>
+
+        <div id="resultSection" class="card result-card hidden" aria-live="polite">
+          <div class="result-header">
+            <div>
+              <span id="resultSourceBadge" class="badge">UYAP</span>
+              <span id="resultModeBadge" class="badge badge--secondary">Yerel Ön-Analiz</span>
+            </div>
+            <span id="resultUrgency" class="urgency-pill">Kontrol Edilmeli</span>
+          </div>
+
+          <div id="resultMetaChips" class="meta-chips"></div>
+          <div id="resultBody" class="result-body"></div>
+
+          <div class="action-grid">
+            <button type="button" id="downloadIcsBtn" class="secondary-btn">📅 Takvime Ekle (.ics)</button>
+            <button type="button" id="copyPromptBtn" class="secondary-btn">🤖 ChatGPT İstemini Kopyala</button>
+            <button type="button" id="copyResultBtn" class="secondary-btn">📋 Özeti Kopyala</button>
+            <button type="button" id="shareResultBtn" class="secondary-btn">↗️ Paylaş</button>
+          </div>
+
+          <div id="followupSection" class="followup-box">
+            <div class="section-label">Takip Sorusu Sor</div>
+            <div id="followupMessages" class="followup-messages"></div>
+            <form id="followupForm" class="followup-form">
+              <input id="followupInput" type="text" placeholder="Bu belge hakkında ek soru sorun..." autocomplete="off">
+              <button type="submit" id="followupSendBtn" class="small-primary-btn">Gönder</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 2: GMAIL -->
+      <section id="tab-gmail" class="tab-panel" aria-labelledby="nav-gmail">
+        <div class="card">
+          <div class="section-header-row">
+            <div>
+              <h2 class="card-title">Gmail Resmi Bildirimler</h2>
+              <p class="helper-text">UYAP, e-Devlet, e-Nabız, GİB ve PTT UETS ile ilgili gelen e-postaları okur.</p>
+            </div>
+            <span id="gmailStatusPill" class="status-pill status-pill--muted">Bağlı Değil</span>
+          </div>
+
+          <div class="gmail-controls">
+            <button type="button" id="gmailConnectBtn" class="primary-btn">Google / Gmail ile Bağlan</button>
+            <button type="button" id="gmailRefreshBtn" class="secondary-btn hidden">🔄 Yenile</button>
+            <button type="button" id="gmailDisconnectBtn" class="secondary-btn hidden">Bağlantıyı Kes</button>
+          </div>
+
+          <div id="gmailSetupNotice" class="info-box mt-12">
+            <strong>Kurulum Gerekli:</strong> Gmail'i bağlamak için önce <em>Ayarlar</em> sekmesinden ücretsiz bir Google OAuth Client ID girmelisiniz.
+            <button type="button" id="goToSettingsFromGmail" class="text-btn mt-8">Ayarlar'a Git →</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-row">
+            <button type="button" class="chip-btn active" data-gmail-filter="all">Tümü</button>
+            <button type="button" class="chip-btn" data-gmail-filter="uyap">UYAP</button>
+            <button type="button" class="chip-btn" data-gmail-filter="edevlet">e-Devlet</button>
+            <button type="button" class="chip-btn" data-gmail-filter="enabiz">e-Nabız</button>
+          </div>
+          <input id="gmailSearchInput" type="search" placeholder="E-postalarda ara..." class="mt-10">
+          <div id="gmailList" class="item-list mt-12">
+            <div class="empty-state">Gmail bağlandığında ilgili resmi bildirimler burada listelenecektir.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 3: GEÇMİŞ -->
+      <section id="tab-history" class="tab-panel" aria-labelledby="nav-history">
+        <div class="card">
+          <div class="section-header-row">
+            <h2 class="card-title">Analiz Geçmişi</h2>
+            <button type="button" id="clearHistoryBtn" class="text-btn text-btn--danger">Tümünü Sil</button>
+          </div>
+          <input id="historySearchInput" type="search" placeholder="Geçmiş analizlerde ara..." class="mt-10">
+          <div id="historyList" class="item-list mt-12">
+            <div class="empty-state">Henüz kaydedilmiş bir analiz yok.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 4: iPHONE 14 KESTİRMELER -->
+      <section id="tab-shortcuts" class="tab-panel" aria-labelledby="nav-shortcuts">
+        <div class="card">
+          <h2 class="card-title">iPhone 14 Kurulum & Kestirmeler (Shortcuts)</h2>
+          <p class="helper-text">
+            iOS güvenlik sınırları nedeniyle başka uygulamaların bildirimleri veya e-Devlet oturumu arka planda otomatik çekilemez.
+            Ancak aşağıdaki 2 adımla iPhone 14'ünüzde tek dokunuşluk bir otomasyon kurabilirsiniz:
+          </p>
+
+          <div class="guide-step">
+            <div class="guide-step__num">1</div>
+            <div>
+              <h3>Ana Ekrana Ekle (Uygulama Gibi Kullan)</h3>
+              <p>iPhone 14'te bu sayfayı <strong>Safari</strong> ile açın → Alt ortadaki <strong>Paylaş (↑)</strong> simgesine dokunun → <strong>"Ana Ekrana Ekle"</strong> deyin.</p>
+            </div>
+          </div>
+
+          <div class="guide-step">
+            <div class="guide-step__num">2</div>
+            <div>
+              <h3>Gelen SMS Bildirimleri İçin iOS Otomasyonu</h3>
+              <p>
+                iPhone'da <strong>Kestirmeler (Shortcuts)</strong> uygulamasını açın → <strong>Otomasyon</strong> → <strong>+</strong> → <strong>Mesaj</strong> seçin.<br>
+                <em>"Şunu içerdiğinde"</em> alanına <code>UYAP</code> veya <code>e-Devlet</code> yazın. İşlem olarak <strong>URL'yi Aç</strong> seçip aşağıdaki bağlantıyı kullanın:
+              </p>
+              <code id="shortcutUrlPreview" class="code-block"></code>
+              <div class="inline-actions mt-8">
+                <button type="button" id="copyShortcutUrlBtn" class="chip-btn">URL Şablonunu Kopyala</button>
+                <button type="button" id="testShortcutBtn" class="chip-btn">Kestirmeyi Şimdi Test Et</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="guide-step">
+            <div class="guide-step__num">3</div>
+            <div>
+              <h3>PDF ve Ekran Görüntüsü Akışı</h3>
+              <p>
+                e-Devlet, UYAP Vatandaş veya e-Nabız'dan bir belge açtığınızda <strong>Paylaş → Dosyalara Kaydet</strong> yapın veya ekran görüntüsü alın;
+                ardından bu uygulamanın <strong>Analiz</strong> sekmesindeki dosya ekleme alanından seçin.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 5: AYARLAR -->
+      <section id="tab-settings" class="tab-panel" aria-labelledby="nav-settings">
+        <div class="card">
+          <h2 class="card-title">OpenAI (ChatGPT) API Ayarları</h2>
+          <p class="helper-text">
+            Anahtarınız yalnızca kendi iPhone/tarayıcınızın yerel belleğinde (<code>localStorage</code>) saklanır, başka hiçbir sunucuya kaydedilmez.
+          </p>
+
+          <label for="openaiKeyInput" class="section-label mt-12">OpenAI API Anahtarı</label>
+          <div class="input-with-btn">
+            <input id="openaiKeyInput" type="password" placeholder="sk-..." autocomplete="off">
+            <button type="button" id="toggleOpenaiKey" class="small-secondary-btn">Göster</button>
+          </div>
+
+          <label for="openaiModelSelect" class="section-label mt-12">Model Seçimi</label>
+          <select id="openaiModelSelect">
+            <option value="gpt-4o-mini">gpt-4o-mini (Hızlı, Ekonomik, Görsel Destekli)</option>
+            <option value="gpt-4o">gpt-4o (Yüksek Doğruluk, Karmaşık Hukuki/Tıbbi Belgeler)</option>
+            <option value="gpt-4.1-mini">gpt-4.1-mini (Güncel Dengeli Model)</option>
+          </select>
+
+          <button type="button" id="saveOpenaiBtn" class="primary-btn mt-14">OpenAI Ayarlarını Kaydet</button>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Google / Gmail Bağlantısı (İsteğe Bağlı)</h2>
+          <p class="helper-text">
+            Yalnızca okuma yetkisiyle (<code>gmail.readonly</code>) resmi bildirim e-postalarını taramak için Google Cloud Console üzerinden oluşturduğunuz OAuth Web Client ID'yi girin.
+          </p>
+
+          <label for="googleClientIdInput" class="section-label mt-12">Google OAuth Client ID</label>
+          <input id="googleClientIdInput" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" autocomplete="off">
+
+          <button type="button" id="saveGoogleBtn" class="secondary-btn mt-12">Gmail Ayarını Kaydet</button>
+
+          <details class="details-box mt-12">
+            <summary>Google Client ID Nasıl Alınır? (Adım Adım)</summary>
+            <ol>
+              <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>'a girip yeni bir proje oluşturun.</li>
+              <li><strong>APIs &amp; Services → Library</strong> kısmından <strong>Gmail API</strong>'yi etkinleştirin.</li>
+              <li><strong>OAuth consent screen</strong> bölümünde <em>External</em> seçip kendi Gmail adresinizi <em>Test User</em> olarak ekleyin.</li>
+              <li><strong>Credentials → Create Credentials → OAuth client ID → Web application</strong> seçin.</li>
+              <li><strong>Authorized JavaScript origins</strong> alanına bu sitenin alan adını (<code>https://antigravity.luch.dev</code>) ekleyin ve oluşturulan Client ID'yi yukarı yapıştırın.</li>
+            </ol>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Gizlilik ve Veri Yönetimi</h2>
+          <p class="helper-text">
+            Resmi belgeleriniz yalnızca analiz için doğrudan OpenAI API'ye (eğer anahtar girdiyseniz) gönderilir. T.C. kimlik ve e-Devlet şifreleriniz asla istenmez.
+          </p>
+          <button type="button" id="resetAllBtn" class="danger-btn mt-12">Tüm Kayıtlı Verileri ve Anahtarları Sil</button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Alt Menü">
+      <button type="button" id="nav-analyze" class="bottom-nav__btn active" data-tab="analyze">
+        <span class="bottom-nav__icon">✨</span>
+        <span class="bottom-nav__label">Analiz</span>
+      </button>
+      <button type="button" id="nav-gmail" class="bottom-nav__btn" data-tab="gmail">
+        <span class="bottom-nav__icon">✉️</span>
+        <span class="bottom-nav__label">Gmail</span>
+      </button>
+      <button type="button" id="nav-history" class="bottom-nav__btn" data-tab="history">
+        <span class="bottom-nav__icon">🗂️</span>
+        <span class="bottom-nav__label">Geçmiş</span>
+      </button>
+      <button type="button" id="nav-shortcuts" class="bottom-nav__btn" data-tab="shortcuts">
+        <span class="bottom-nav__icon">⚡</span>
+        <span class="bottom-nav__label">Kestirme</span>
+      </button>
+      <button type="button" id="nav-settings" class="bottom-nav__btn" data-tab="settings">
+        <span class="bottom-nav__icon">⚙️</span>
+        <span class="bottom-nav__label">Ayarlar</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
