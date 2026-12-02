@@ -6,7 +6,9 @@ import {
   classifySourceFromText,
   buildLocalAnalysis,
   buildChatGptPrompt,
-  buildIcsContent
+  buildIcsContent,
+  filterLastTwoYears,
+  buildHealthArchiveContext
 } from '../analyzer.js';
 
 test('extractMetadata extracts Turkish dates, times, amounts, and file numbers', () => {
@@ -52,4 +54,33 @@ test('buildIcsContent produces valid RFC 5545 VCALENDAR output', () => {
   assert.match(ics, /DTEND:20261218T113000/);
   assert.match(ics, /SUMMARY:UYAP Duruşma/);
   assert.match(ics, /END:VCALENDAR$/);
+});
+
+test('filterLastTwoYears filters records older than 2 years and sorts chronologically', () => {
+  const ref = new Date('2026-12-02T00:00:00Z');
+  const records = [
+    { recordDate: '2023-05-01', category: 'tahlil', content: 'Çok eski kayıt' },
+    { recordDate: '2026-06-15', category: 'recete', content: 'D Vitamini reçetesi' },
+    { recordDate: '2025-03-10', category: 'tahlil', content: 'Ferritin: 11 ng/mL [Düşük]' }
+  ];
+  const filtered = filterLastTwoYears(records, ref);
+  assert.equal(filtered.length, 2);
+  assert.equal(filtered[0].recordDate, '2025-03-10');
+  assert.equal(filtered[1].recordDate, '2026-06-15');
+});
+
+test('buildHealthArchiveContext and buildChatGptPrompt include 2-year archive for ChatGPT', () => {
+  const ref = new Date('2026-12-02T00:00:00Z');
+  const records = [
+    { recordDate: '2025-03-10', category: 'tahlil', title: 'Kan Tahlili', content: 'Ferritin: 11 [Düşük]' },
+    { recordDate: '2026-06-15', category: 'recete', title: 'Reçete', content: 'Devit-3 damla' }
+  ];
+  const ctx = buildHealthArchiveContext(records, 18000, ref);
+  assert.match(ctx, /\[2025-03-10 \| Tahlil · Kan Tahlili\]/);
+  assert.match(ctx, /\[2026-06-15 \| Reçete \/ İlaç · Reçete\]/);
+
+  const prompt = buildChatGptPrompt('enabiz', '', 'Hangi takviyeyi almalıyım?', ctx);
+  assert.match(prompt, /--- SON 2 YILLIK e-NABIZ SAĞLIK ARŞİVİ \(KRONOLOJİK\) ---/);
+  assert.match(prompt, /Ferritin: 11 \[Düşük\]/);
+  assert.match(prompt, /Hangi takviyeyi almalıyım\?/);
 });

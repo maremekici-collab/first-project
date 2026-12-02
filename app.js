@@ -216,7 +216,7 @@ function renderFileChips() {
   });
 }
 
-async function extractPdfText(file) {
+async function extractPdfText(file, maxPagesLimit = 50) {
   try {
     const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs');
     pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -224,7 +224,7 @@ async function extractPdfText(file) {
     const buffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
     const pages = [];
-    const maxPages = Math.min(pdf.numPages, 12);
+    const maxPages = Math.min(pdf.numPages, maxPagesLimit);
     for (let i = 1; i <= maxPages; i += 1) {
       const page = await pdf.getPage(i);
       const content = await page.getTextContent();
@@ -305,9 +305,10 @@ async function callOpenAi({ messages }) {
   return data.choices?.[0]?.message?.content?.trim() || 'Yanıt alınamadı.';
 }
 
-function buildUserContentPayload(text, question, files) {
+function buildUserContentPayload(text, question, files, archiveContext = '') {
   const promptBody = [
-    text.trim() ? `İçerik:\n${text.trim()}` : 'İçerik ekli görsel(ler)dedir.',
+    text.trim() ? `Güncel İçerik:\n${text.trim()}` : 'Güncel İçerik: (Ekli görsel veya son 2 yıllık sağlık arşivi üzerinden değerlendir)',
+    archiveContext ? `\n--- SON 2 YILLIK e-NABIZ SAĞLIK ARŞİVİ (KRONOLOJİK) ---\n${archiveContext}` : '',
     question.trim() ? `\nKullanıcı Sorusu: ${question.trim()}` : ''
   ]
     .filter(Boolean)
@@ -366,9 +367,12 @@ function renderFollowups() {
 async function runAnalysis() {
   const text = els.contentInput.value.trim();
   const question = els.questionInput.value.trim();
+  const useArchive = state.source === 'enabiz' && els.includeHealthArchiveToggle.checked;
+  const archiveRecords = useArchive ? filterLastTwoYears(state.healthArchive) : [];
+  const archiveContext = useArchive ? buildHealthArchiveContext(state.healthArchive) : '';
 
-  if (!text && state.files.length === 0) {
-    showToast('Lütfen bir bildirim metni yapıştırın veya belge ekleyin.');
+  if (!text && state.files.length === 0 && !archiveContext) {
+    showToast('Lütfen bir bildirim metni yapıştırın, belge ekleyin veya e-Nabız arşivinize kayıt ekleyin.');
     return;
   }
 
@@ -378,17 +382,18 @@ async function runAnalysis() {
   state.followupMessages = [];
 
   if (!openaiKey) {
-    const local = buildLocalAnalysis(state.source, text, question, state.files);
+    const local = buildLocalAnalysis(state.source, text, question, state.files, archiveRecords);
     const result = {
       id: Date.now(),
       createdAt: new Date().toISOString(),
       source: state.source,
       modeLabel: 'Yerel Ön-Analiz',
       inputText: text,
+      archiveContext,
       question,
       answer: local.text,
       meta: local.meta,
-      prompt: buildChatGptPrompt(state.source, text, question)
+      prompt: buildChatGptPrompt(state.source, text, question, archiveContext)
     };
     saveToHistory(result);
     renderResult(result);
@@ -399,7 +404,7 @@ async function runAnalysis() {
   els.analyzeBtnText.textContent = 'ChatGPT Analiz Ediyor...';
 
   try {
-    const userPayload = buildUserContentPayload(text, question, state.files);
+    const userPayload = buildUserContentPayload(text, question, state.files, archiveContext);
     const answer = await callOpenAi({
       messages: [
         { role: 'system', content: profile.systemPrompt },
@@ -414,26 +419,28 @@ async function runAnalysis() {
       source: state.source,
       modeLabel: `ChatGPT (${model})`,
       inputText: text,
+      archiveContext,
       question,
       answer,
       meta,
-      prompt: buildChatGptPrompt(state.source, text, question)
+      prompt: buildChatGptPrompt(state.source, text, question, archiveContext)
     };
     saveToHistory(result);
     renderResult(result);
   } catch (err) {
     showToast(`OpenAI Hatası: ${err.message}`);
-    const local = buildLocalAnalysis(state.source, text, question, state.files);
+    const local = buildLocalAnalysis(state.source, text, question, state.files, archiveRecords);
     renderResult({
       id: Date.now(),
       createdAt: new Date().toISOString(),
       source: state.source,
       modeLabel: 'Yerel Yedek Analiz',
       inputText: text,
+      archiveContext,
       question,
       answer: `⚠️ OpenAI bağlantısı başarısız oldu (${err.message}). Yerel ön-analiz gösteriliyor:\n\n${local.text}`,
       meta: local.meta,
-      prompt: buildChatGptPrompt(state.source, text, question)
+      prompt: buildChatGptPrompt(state.source, text, question, archiveContext)
     });
   } finally {
     els.analyzeBtn.disabled = false;
@@ -464,9 +471,16 @@ async function handleFollowupSubmit(event) {
   els.followupSendBtn.disabled = true;
   try {
     const profile = SOURCE_PROFILES[state.currentResult.source] || SOURCE_PROFILES.gmail;
+    const contextParts = [
+      state.currentResult.inputText ? `Belge/Bildirim:\n${state.currentResult.inputText}` : '',
+      state.currentResult.archiveContext ? `Son 2 Yıllık e-Nabız Arşivi:\n${state.currentResult.archiveContext}` : ''
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
     const messages = [
       { role: 'system', content: profile.systemPrompt },
-      { role: 'user', content: `Belge/Bildirim:\n${state.currentResult.inputText}` },
+      { role: 'user', content: contextParts || 'e-Nabız sağlık değerlendirmesi' },
       { role: 'assistant', content: state.currentResult.answer },
       ...state.followupMessages.map((m) => ({ role: m.role, content: m.content }))
     ];
@@ -487,6 +501,123 @@ function loadHistory() {
     state.history = [];
   }
   renderHistory();
+}
+
+function switchHistoryView(view) {
+  state.historyView = view === 'analyses' ? 'analyses' : 'health';
+  els.subtabHealthBtn.classList.toggle('active', state.historyView === 'health');
+  els.subtabHistoryBtn.classList.toggle('active', state.historyView === 'analyses');
+  els.healthArchiveView.classList.toggle('hidden', state.historyView !== 'health');
+  els.analysisHistoryView.classList.toggle('hidden', state.historyView !== 'analyses');
+}
+
+function loadHealthArchive() {
+  try {
+    state.healthArchive = JSON.parse(localStorage.getItem(STORAGE_KEYS.healthArchive) || '[]');
+  } catch {
+    state.healthArchive = [];
+  }
+  renderHealthArchive();
+}
+
+function saveHealthArchive() {
+  localStorage.setItem(STORAGE_KEYS.healthArchive, JSON.stringify(state.healthArchive));
+  renderHealthArchive();
+}
+
+function inferHealthCategory(text = '') {
+  const lower = text.toLocaleLowerCase('tr-TR');
+  if (/(reçete|recete|ilaç|kapsül|tablet|mg\s+günde|kullanım şekli)/.test(lower)) return 'recete';
+  if (/(epikriz|radyoloji|mr|tomografi|ultrason|rapor)/.test(lower)) return 'rapor';
+  if (/(muayene|poliklinik|şikayet|tanı)/.test(lower)) return 'muayene';
+  return 'tahlil';
+}
+
+function addHealthRecord({ category, recordDate, title, content }) {
+  const cleanContent = String(content || '').trim();
+  if (!cleanContent) return false;
+  const meta = extractMetadata(cleanContent);
+  const resolvedDate = recordDate || meta.dates?.[0]?.iso || new Date().toISOString().slice(0, 10);
+  const resolvedCategory = HEALTH_CATEGORY_LABELS[category] ? category : inferHealthCategory(cleanContent);
+
+  const entry = {
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    createdAt: new Date().toISOString(),
+    recordDate: resolvedDate,
+    category: resolvedCategory,
+    title: (title || '').trim(),
+    content: cleanContent
+  };
+  state.healthArchive = [entry, ...state.healthArchive];
+  saveHealthArchive();
+  return true;
+}
+
+function renderHealthArchive() {
+  const recent = filterLastTwoYears(state.healthArchive);
+  els.healthArchiveCountBadge.textContent = `${recent.length} kayıt`;
+  els.healthArchiveSummaryHint.textContent =
+    recent.length > 0
+      ? `Son 2 yılda ${recent.length} kayıt bulundu — ChatGPT hepsini tek seferde görür`
+      : 'Arşivde henüz kayıt yok — e-Nabız PDF veya metin ekleyin';
+
+  if (state.healthArchive.length === 0) {
+    els.healthArchiveList.innerHTML = '<div class="empty-state">Henüz e-Nabız arşiv kaydı eklenmedi.</div>';
+    return;
+  }
+
+  const sorted = [...state.healthArchive].sort((a, b) =>
+    String(b.recordDate || '').localeCompare(String(a.recordDate || ''))
+  );
+  els.healthArchiveList.innerHTML = '';
+  sorted.forEach((rec) => {
+    const catLabel = HEALTH_CATEGORY_LABELS[rec.category] || 'Kayıt';
+    const card = document.createElement('div');
+    card.className = 'list-card';
+    card.innerHTML = `
+      <div class="list-card__top">
+        <div>
+          <p class="list-card__title">${escapeHtml(rec.title || catLabel)}</p>
+          <div class="list-card__meta">${escapeHtml(rec.recordDate || '')} · ${escapeHtml(catLabel)}</div>
+        </div>
+        <button type="button" class="text-btn text-btn--danger delete-archive-btn">Sil</button>
+      </div>
+      <p class="list-card__snippet">${escapeHtml(rec.content.slice(0, 160))}${rec.content.length > 160 ? '...' : ''}</p>
+    `;
+    card.querySelector('.delete-archive-btn').addEventListener('click', () => {
+      state.healthArchive = state.healthArchive.filter((item) => item.id !== rec.id);
+      saveHealthArchive();
+      showToast('Arşiv kaydı silindi');
+    });
+    els.healthArchiveList.appendChild(card);
+  });
+}
+
+async function handleBulkArchiveFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  let added = 0;
+
+  for (const file of files) {
+    let text = '';
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      showToast(`PDF okunuyor: ${file.name}`);
+      text = await extractPdfText(file, 50);
+    } else {
+      text = await file.text();
+    }
+    if (text && text.trim()) {
+      const ok = addHealthRecord({
+        category: inferHealthCategory(text),
+        recordDate: els.archiveDateInput.value || '',
+        title: file.name.replace(/\.(pdf|txt)$/i, ''),
+        content: text
+      });
+      if (ok) added += 1;
+    }
+  }
+  els.archiveBulkFileInput.value = '';
+  showToast(added > 0 ? `${added} dosya e-Nabız arşivine eklendi` : 'Dosyalardan metin okunamadı.');
 }
 
 function saveToHistory(entry) {
@@ -669,7 +800,10 @@ function renderGmailList() {
         <span class="badge">${escapeHtml(profile.label)}</span>
       </div>
       <p class="list-card__snippet">${escapeHtml(mail.snippet)}</p>
-      <button type="button" class="chip-btn active analyze-mail-btn">Analiz Et →</button>
+      <div class="inline-actions">
+        <button type="button" class="chip-btn active analyze-mail-btn">Analiz Et →</button>
+        ${mail.source === 'enabiz' ? '<button type="button" class="chip-btn archive-mail-btn">+ Sağlık Arşivine Ekle</button>' : ''}
+      </div>
     `;
     card.querySelector('.analyze-mail-btn').addEventListener('click', () => {
       selectSource(mail.source);
@@ -677,6 +811,20 @@ function renderGmailList() {
       switchTab('analyze');
       runAnalysis();
     });
+    const archiveMailBtn = card.querySelector('.archive-mail-btn');
+    if (archiveMailBtn) {
+      archiveMailBtn.addEventListener('click', () => {
+        const parsedDate = mail.date ? new Date(mail.date) : null;
+        const isoDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString().slice(0, 10) : '';
+        addHealthRecord({
+          category: inferHealthCategory(`${mail.subject}\n${mail.body}`),
+          recordDate: isoDate,
+          title: mail.subject,
+          content: mail.body
+        });
+        showToast('e-Nabız e-postası Sağlık Arşivine eklendi');
+      });
+    }
     els.gmailList.appendChild(card);
   });
 }
@@ -787,16 +935,14 @@ function bindEvents() {
   els.followupForm.addEventListener('submit', handleFollowupSubmit);
   els.downloadIcsBtn.addEventListener('click', downloadIcs);
 
-  els.copyPromptBtn.addEventListener('click', async () => {
+  els.copyPromptBtn.addEventListener('click', () => {
     if (!state.currentResult) return;
-    await navigator.clipboard.writeText(state.currentResult.prompt);
-    showToast('ChatGPT istemi kopyalandı');
+    copyTextSafely(state.currentResult.prompt, 'ChatGPT istemi kopyalandı');
   });
 
-  els.copyResultBtn.addEventListener('click', async () => {
+  els.copyResultBtn.addEventListener('click', () => {
     if (!state.currentResult) return;
-    await navigator.clipboard.writeText(state.currentResult.answer);
-    showToast('Analiz özeti kopyalandı');
+    copyTextSafely(state.currentResult.answer, 'Analiz özeti kopyalandı');
   });
 
   els.shareResultBtn.addEventListener('click', async () => {
@@ -811,9 +957,101 @@ function bindEvents() {
         // Kullanıcı paylaşımı iptal etti
       }
     } else {
-      await navigator.clipboard.writeText(state.currentResult.answer);
-      showToast('Özet panoya kopyalandı');
+      copyTextSafely(state.currentResult.answer, 'Özet panoya kopyalandı');
     }
+  });
+
+  els.quickSupplementBtn.addEventListener('click', () => {
+    selectSource('enabiz');
+    els.questionInput.value =
+      'Son 2 yıllık e-Nabız tedavimi, tahlillerimi ve ilaçlarımı analiz et. Fikrini söyle, hangi takviyeyi almam gerekir ve doktoruma neleri sormalıyım?';
+    showToast('2 yıllık tedavi ve takviye sorusu hazırlandı');
+  });
+
+  els.saveToHealthArchiveBtn.addEventListener('click', () => {
+    const text = els.contentInput.value.trim();
+    if (!text) {
+      showToast('Arşive eklemek için önce metin yapıştırın veya PDF yükleyin.');
+      return;
+    }
+    const ok = addHealthRecord({
+      category: inferHealthCategory(text),
+      recordDate: '',
+      title: `e-Nabız Kaydı (${new Date().toLocaleDateString('tr-TR')})`,
+      content: text
+    });
+    if (ok) {
+      showToast('İçerik son 2 yıllık e-Nabız arşivine kaydedildi');
+    }
+  });
+
+  els.openHealthArchiveBtn.addEventListener('click', () => {
+    switchHistoryView('health');
+    switchTab('history');
+  });
+
+  els.subtabHealthBtn.addEventListener('click', () => switchHistoryView('health'));
+  els.subtabHistoryBtn.addEventListener('click', () => switchHistoryView('analyses'));
+
+  els.archiveBulkFileInput.addEventListener('change', (e) => handleBulkArchiveFiles(e.target.files));
+
+  els.addHealthRecordBtn.addEventListener('click', () => {
+    const content = els.archiveContentInput.value.trim();
+    if (!content) {
+      showToast('Lütfen tahlil, reçete veya rapor metni girin.');
+      return;
+    }
+    const ok = addHealthRecord({
+      category: els.archiveCategorySelect.value,
+      recordDate: els.archiveDateInput.value,
+      title: els.archiveTitleInput.value,
+      content
+    });
+    if (ok) {
+      els.archiveTitleInput.value = '';
+      els.archiveContentInput.value = '';
+      showToast('Sağlık arşivine kaydedildi');
+    }
+  });
+
+  els.exportHealthArchiveBtn.addEventListener('click', () => {
+    if (state.healthArchive.length === 0) {
+      showToast('Dışa aktarılacak arşiv kaydı yok.');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(state.healthArchive, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `enabiz-saglik-arsivi-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('Sağlık arşivi yedeği indirildi');
+  });
+
+  els.importHealthArchiveInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) throw new Error('Geçersiz format');
+      state.healthArchive = [...parsed, ...state.healthArchive];
+      saveHealthArchive();
+      showToast(`${parsed.length} kayıt arşive aktarıldı`);
+    } catch {
+      showToast('Yedek dosyası okunamadı.');
+    } finally {
+      els.importHealthArchiveInput.value = '';
+    }
+  });
+
+  els.clearHealthArchiveBtn.addEventListener('click', () => {
+    state.healthArchive = [];
+    localStorage.removeItem(STORAGE_KEYS.healthArchive);
+    renderHealthArchive();
+    showToast('Sağlık arşivi temizlendi');
   });
 
   els.gmailConnectBtn.addEventListener('click', connectGmail);
@@ -851,9 +1089,8 @@ function bindEvents() {
     showToast('Tüm geçmiş silindi');
   });
 
-  els.copyShortcutUrlBtn.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(els.shortcutUrlPreview.textContent);
-    showToast('Kestirme URL şablonu kopyalandı');
+  els.copyShortcutUrlBtn.addEventListener('click', () => {
+    copyTextSafely(els.shortcutUrlPreview.textContent, 'Kestirme URL şablonu kopyalandı');
   });
 
   els.testShortcutBtn.addEventListener('click', () => {
@@ -883,8 +1120,10 @@ function bindEvents() {
   els.resetAllBtn.addEventListener('click', () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     state.history = [];
+    state.healthArchive = [];
     syncSettingsUI();
     renderHistory();
+    renderHealthArchive();
     showToast('Tüm yerel veriler silindi');
   });
 }
@@ -893,6 +1132,8 @@ function init() {
   initTheme();
   syncSettingsUI();
   loadHistory();
+  loadHealthArchive();
+  switchHistoryView('health');
   initShortcutPreview();
   bindEvents();
   handleShortcutParams();
