@@ -99,7 +99,7 @@ export function extractMetadata(text = '') {
     (m) => m[0].trim()
   );
 
-  const fileNumbers = [...normalized.matchAll(/\b20\d{2}\/\d{1,7}(?:\s?[EK]\.)?\b/gi)].map(
+  const fileNumbers = [...normalized.matchAll(/\b20\d{2}\/\d{1,7}(?:\s?[EK]\.)?/gi)].map(
     (m) => m[0].trim()
   );
 
