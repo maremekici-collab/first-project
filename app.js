@@ -49,6 +49,7 @@ const state = {
 const els = {
   apiStatusPill: document.getElementById('apiStatusPill'),
   gmailStatusPill: document.getElementById('gmailStatusPill'),
+  headerShortcutsBtn: document.getElementById('headerShortcutsBtn'),
   themeToggleBtn: document.getElementById('themeToggleBtn'),
   sourceChips: document.querySelectorAll('.source-chip'),
   demoUyapBtn: document.getElementById('demoUyapBtn'),
@@ -122,7 +123,43 @@ const els = {
   resetAllBtn: document.getElementById('resetAllBtn'),
   navButtons: document.querySelectorAll('.bottom-nav__btn'),
   tabPanels: document.querySelectorAll('.tab-panel'),
-  toast: document.getElementById('toast')
+  toast: document.getElementById('toast'),
+  // ChatGPT Sohbet
+  newChatBtn: document.getElementById('newChatBtn'),
+  chatNoKeyBanner: document.getElementById('chatNoKeyBanner'),
+  goToSettingsFromChat: document.getElementById('goToSettingsFromChat'),
+  chatIncludeHealthToggle: document.getElementById('chatIncludeHealthToggle'),
+  chatIncludeLastAnalysisToggle: document.getElementById('chatIncludeLastAnalysisToggle'),
+  chatStarterBtns: document.querySelectorAll('.chat-starter-btn'),
+  chatMessages: document.getElementById('chatMessages'),
+  chatForm: document.getElementById('chatForm'),
+  chatInput: document.getElementById('chatInput'),
+  chatSendBtn: document.getElementById('chatSendBtn'),
+  chatOpenWebBtn: document.getElementById('chatOpenWebBtn'),
+  // Şifre Kasası
+  vaultStatusPill: document.getElementById('vaultStatusPill'),
+  vaultLockView: document.getElementById('vaultLockView'),
+  vaultPinLabel: document.getElementById('vaultPinLabel'),
+  vaultPinHint: document.getElementById('vaultPinHint'),
+  vaultPinInput: document.getElementById('vaultPinInput'),
+  vaultUnlockBtn: document.getElementById('vaultUnlockBtn'),
+  vaultResetRow: document.getElementById('vaultResetRow'),
+  vaultResetPinBtn: document.getElementById('vaultResetPinBtn'),
+  vaultUnlockedView: document.getElementById('vaultUnlockedView'),
+  vaultAddBtn: document.getElementById('vaultAddBtn'),
+  vaultLockBtn: document.getElementById('vaultLockBtn'),
+  vaultFormCard: document.getElementById('vaultFormCard'),
+  vaultFormTitle: document.getElementById('vaultFormTitle'),
+  vaultEditId: document.getElementById('vaultEditId'),
+  vaultNameInput: document.getElementById('vaultNameInput'),
+  vaultUrlInput: document.getElementById('vaultUrlInput'),
+  vaultUsernameInput: document.getElementById('vaultUsernameInput'),
+  vaultPasswordInput: document.getElementById('vaultPasswordInput'),
+  toggleVaultPasswordBtn: document.getElementById('toggleVaultPasswordBtn'),
+  vaultNoteInput: document.getElementById('vaultNoteInput'),
+  vaultSaveEntryBtn: document.getElementById('vaultSaveEntryBtn'),
+  vaultCancelEntryBtn: document.getElementById('vaultCancelEntryBtn'),
+  vaultList: document.getElementById('vaultList')
 };
 
 let toastTimer = null;
@@ -213,6 +250,9 @@ function syncSettingsUI() {
   }
 
   els.gmailSetupNotice.classList.toggle('hidden', Boolean(googleClientId.trim()));
+  if (els.chatNoKeyBanner) {
+    els.chatNoKeyBanner.classList.toggle('hidden', Boolean(openaiKey.trim()));
+  }
 }
 
 function renderFileChips() {
@@ -887,8 +927,346 @@ function initShortcutPreview() {
   els.shortcutUrlPreview.textContent = template;
 }
 
+// =========================
+// CHATGPT SOHBET SEKMESİ
+// =========================
+function loadChatHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.chatHistory);
+    state.chatMessages = raw ? JSON.parse(raw) : [];
+  } catch {
+    state.chatMessages = [];
+  }
+  renderChatMessages();
+}
+
+function saveChatHistory() {
+  localStorage.setItem(STORAGE_KEYS.chatHistory, JSON.stringify(state.chatMessages.slice(-40)));
+}
+
+function renderChatMessages() {
+  if (!els.chatMessages) return;
+  if (!state.chatMessages.length) {
+    els.chatMessages.innerHTML =
+      '<div class="empty-state">Merhaba! Ben Resmi Asistan ChatGPT. Aşağıya sorunuzu yazın veya yukarıdan hızlı bir konu seçin.</div>';
+    return;
+  }
+
+  els.chatMessages.innerHTML = '';
+  state.chatMessages.forEach((msg) => {
+    const bubble = document.createElement('div');
+    bubble.className = `chat-bubble ${msg.role === 'user' ? 'chat-bubble--user' : 'chat-bubble--assistant'}`;
+    const roleLabel = msg.role === 'user' ? 'Siz' : 'ChatGPT';
+    bubble.innerHTML = `<span class="chat-bubble__role">${roleLabel}</span>${escapeHtml(msg.content)}`;
+    els.chatMessages.appendChild(bubble);
+  });
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+function buildChatSystemContext() {
+  const parts = [
+    'Sen Türkiye\'deki resmi işlemler (UYAP, e-Devlet, e-Nabız, GİB, PTT UETS) ve günlük asistanlık konularında uzman, net ve anlaşılır Türkçe yanıtlar veren yardımcı bir yapay zekasın.'
+  ];
+
+  if (els.chatIncludeHealthToggle?.checked) {
+    const healthCtx = buildHealthArchiveContext(state.healthArchive);
+    if (healthCtx) {
+      parts.push(`\n--- KULLANICININ SON 2 YILLIK e-NABIZ SAĞLIK ARŞİVİ ---\n${healthCtx}`);
+    }
+  }
+
+  if (els.chatIncludeLastAnalysisToggle?.checked && state.currentResult) {
+    parts.push(
+      `\n--- SON BELGE ANALİZİ (${state.currentResult.sourceLabel}) ---\n${state.currentResult.analysis}`
+    );
+  }
+
+  return parts.join('\n');
+}
+
+async function sendChatMessage(event) {
+  event.preventDefault();
+  const text = els.chatInput.value.trim();
+  if (!text) return;
+
+  const hasApiKey = Boolean((localStorage.getItem(STORAGE_KEYS.openaiKey) || '').trim());
+  if (!hasApiKey) {
+    showToast('API anahtarı yok — "Kopyala & ChatGPT.com\'u Aç" düğmesini kullanabilirsiniz.');
+    return;
+  }
+
+  state.chatMessages.push({ role: 'user', content: text });
+  els.chatInput.value = '';
+  saveChatHistory();
+  renderChatMessages();
+
+  els.chatSendBtn.disabled = true;
+  els.chatSendBtn.textContent = 'Yazıyor...';
+
+  try {
+    const apiMessages = [
+      { role: 'system', content: buildChatSystemContext() },
+      ...state.chatMessages.slice(-16)
+    ];
+    const reply = await callOpenAi({ messages: apiMessages });
+    state.chatMessages.push({ role: 'assistant', content: reply });
+    saveChatHistory();
+    renderChatMessages();
+  } catch (err) {
+    state.chatMessages.push({
+      role: 'assistant',
+      content: `Hata oluştu: ${err.message}`
+    });
+    renderChatMessages();
+  } finally {
+    els.chatSendBtn.disabled = false;
+    els.chatSendBtn.textContent = 'Gönder';
+  }
+}
+
+async function openExternalChatGpt() {
+  const text = els.chatInput.value.trim();
+  const contextParts = [];
+
+  if (els.chatIncludeHealthToggle?.checked) {
+    const healthCtx = buildHealthArchiveContext(state.healthArchive);
+    if (healthCtx) contextParts.push(`Son 2 Yıllık e-Nabız Arşivim:\n${healthCtx}`);
+  }
+  if (els.chatIncludeLastAnalysisToggle?.checked && state.currentResult) {
+    contextParts.push(`Son Belge Analizi:\n${state.currentResult.analysis}`);
+  }
+  if (text) {
+    contextParts.push(`Sorum:\n${text}`);
+  }
+
+  const fullPrompt = contextParts.join('\n\n').trim();
+  if (fullPrompt) {
+    await copyTextSafely(fullPrompt, 'İstem panoya kopyalandı — ChatGPT açılıyor...');
+  } else {
+    showToast('ChatGPT.com açılıyor...');
+  }
+  window.open('https://chatgpt.com/', '_blank', 'noopener');
+}
+
+// =========================
+// ŞİFRE KASASI & TEK TIKLA GİRİŞ
+// =========================
+function syncVaultUI() {
+  const hasExistingVault = Boolean(localStorage.getItem(STORAGE_KEYS.encryptedVault));
+  if (state.vaultUnlocked) {
+    els.vaultStatusPill.textContent = `Açık (${state.vaultEntries.length})`;
+    els.vaultStatusPill.classList.remove('status-pill--muted');
+    els.vaultStatusPill.classList.add('status-pill--ok');
+    els.vaultLockView.classList.add('hidden');
+    els.vaultUnlockedView.classList.remove('hidden');
+    renderVaultList();
+  } else {
+    els.vaultStatusPill.textContent = 'Kilitli';
+    els.vaultStatusPill.classList.add('status-pill--muted');
+    els.vaultStatusPill.classList.remove('status-pill--ok');
+    els.vaultLockView.classList.remove('hidden');
+    els.vaultUnlockedView.classList.add('hidden');
+    els.vaultPinLabel.textContent = hasExistingVault ? 'Ana PIN Girin' : 'İlk Kullanım: Ana PIN Belirleyin';
+    els.vaultPinHint.textContent = hasExistingVault
+      ? 'Kayıtlı şifrelerinize erişmek için Ana PIN kodunuzu girin.'
+      : 'Şifrelerinizi bu cihazda AES-GCM ile şifrelemek için en az 4 karakterli bir Ana PIN oluşturun.';
+    els.vaultUnlockBtn.textContent = hasExistingVault ? 'Kasayı Aç' : 'PIN Oluştur & Başla';
+    els.vaultResetRow.classList.toggle('hidden', !hasExistingVault);
+  }
+}
+
+async function persistVault() {
+  if (!state.vaultPin) return;
+  const encrypted = await encryptVault(state.vaultEntries, state.vaultPin);
+  localStorage.setItem(STORAGE_KEYS.encryptedVault, encrypted);
+}
+
+async function unlockOrSetupVault() {
+  const pin = els.vaultPinInput.value.trim();
+  if (pin.length < 4) {
+    showToast('Ana PIN en az 4 karakter olmalıdır.');
+    return;
+  }
+
+  const existing = localStorage.getItem(STORAGE_KEYS.encryptedVault);
+  try {
+    if (existing) {
+      state.vaultEntries = await decryptVault(existing, pin);
+      state.vaultPin = pin;
+      state.vaultUnlocked = true;
+      showToast('Kasa açıldı');
+    } else {
+      state.vaultEntries = createInitialVaultEntries();
+      state.vaultPin = pin;
+      state.vaultUnlocked = true;
+      await persistVault();
+      showToast('Şifre kasası oluşturuldu');
+    }
+    els.vaultPinInput.value = '';
+    syncVaultUI();
+  } catch (err) {
+    showToast(err.message || 'Ana PIN hatalı.');
+  }
+}
+
+function lockVault() {
+  state.vaultUnlocked = false;
+  state.vaultPin = null;
+  state.vaultEntries = [];
+  els.vaultFormCard.classList.add('hidden');
+  syncVaultUI();
+  showToast('Kasa kilitlendi');
+}
+
+function openVaultForm(entry = null) {
+  els.vaultFormCard.classList.remove('hidden');
+  els.vaultPasswordInput.type = 'password';
+  els.toggleVaultPasswordBtn.textContent = 'Göster';
+
+  if (entry) {
+    els.vaultFormTitle.textContent = `${entry.name} — Bilgileri Düzenle`;
+    els.vaultEditId.value = entry.id;
+    els.vaultNameInput.value = entry.name || '';
+    els.vaultUrlInput.value = entry.url || '';
+    els.vaultUsernameInput.value = entry.username || '';
+    els.vaultPasswordInput.value = entry.password || '';
+    els.vaultNoteInput.value = entry.note || '';
+  } else {
+    els.vaultFormTitle.textContent = 'Yeni Site / Şifre Ekle';
+    els.vaultEditId.value = '';
+    els.vaultNameInput.value = '';
+    els.vaultUrlInput.value = '';
+    els.vaultUsernameInput.value = '';
+    els.vaultPasswordInput.value = '';
+    els.vaultNoteInput.value = '';
+  }
+  els.vaultFormCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function saveVaultEntry() {
+  const name = els.vaultNameInput.value.trim();
+  const url = normalizePortalUrl(els.vaultUrlInput.value);
+  const username = els.vaultUsernameInput.value.trim();
+  const password = els.vaultPasswordInput.value;
+  const note = els.vaultNoteInput.value.trim();
+  const editId = els.vaultEditId.value;
+
+  if (!name || !url) {
+    showToast('Lütfen site adı ve giriş adresini (URL) girin.');
+    return;
+  }
+
+  if (editId) {
+    const idx = state.vaultEntries.findIndex((item) => item.id === editId);
+    if (idx !== -1) {
+      state.vaultEntries[idx] = {
+        ...state.vaultEntries[idx],
+        name,
+        url,
+        username,
+        password,
+        note
+      };
+    }
+  } else {
+    state.vaultEntries.push({
+      id: `portal-${Date.now()}`,
+      name,
+      icon: '🌐',
+      url,
+      username,
+      password,
+      note,
+      isDefault: false
+    });
+  }
+
+  await persistVault();
+  els.vaultFormCard.classList.add('hidden');
+  syncVaultUI();
+  showToast('Giriş bilgisi şifrelenerek kaydedildi');
+}
+
+async function deleteVaultEntry(id) {
+  state.vaultEntries = state.vaultEntries.filter((item) => item.id !== id);
+  await persistVault();
+  syncVaultUI();
+  showToast('Kayıt silindi');
+}
+
+async function oneClickLogin(entry) {
+  if (entry.password) {
+    await copyTextSafely(
+      entry.password,
+      `${entry.name} şifresi panoya kopyalandı — açılan sayfada Yapıştır deyin.`
+    );
+  } else if (entry.username) {
+    await copyTextSafely(
+      entry.username,
+      `${entry.name} kullanıcı adı kopyalandı — site açılıyor.`
+    );
+  } else {
+    showToast(`${entry.name} açılıyor (henüz şifre kaydedilmemiş).`);
+  }
+  window.open(entry.url, '_blank', 'noopener');
+}
+
+function renderVaultList() {
+  if (!els.vaultList) return;
+  if (!state.vaultEntries.length) {
+    els.vaultList.innerHTML = '<div class="empty-state">Henüz kayıtlı site yok. Yukarıdan ekleyebilirsiniz.</div>';
+    return;
+  }
+
+  els.vaultList.innerHTML = '';
+  state.vaultEntries.forEach((entry) => {
+    const card = document.createElement('div');
+    card.className = 'vault-card';
+    const hasPassword = Boolean(entry.password);
+    const hasUser = Boolean(entry.username);
+
+    card.innerHTML = `
+      <div class="vault-card__header">
+        <div>
+          <div class="vault-card__title">
+            <span>${escapeHtml(entry.icon || '🌐')}</span>
+            <span>${escapeHtml(entry.name)}</span>
+          </div>
+          <div class="vault-card__url">${escapeHtml(entry.url)}</div>
+        </div>
+        <span class="badge ${hasPassword ? '' : 'badge--secondary'}">${hasPassword ? 'Şifre Kayıtlı' : 'Kurulum Bekliyor'}</span>
+      </div>
+      <div class="vault-card__meta">
+        <span>👤 ${escapeHtml(hasUser ? entry.username : 'Kullanıcı adı yok')}</span>
+        <span>🔑 ${escapeHtml(maskSecret(entry.password))}</span>
+        ${entry.note ? `<span>📝 ${escapeHtml(entry.note)}</span>` : ''}
+      </div>
+      <button type="button" class="vault-oneclick-btn">🚀 Tek Tıkla Giriş (${hasPassword ? 'Şifreyi Kopyala & Aç' : 'Siteyi Aç'})</button>
+      <div class="vault-card__actions">
+        ${hasUser ? '<button type="button" class="chip-btn vault-copy-user">👤 Kullanıcı Kopyala</button>' : ''}
+        ${hasPassword ? '<button type="button" class="chip-btn vault-copy-pass">🔑 Şifre Kopyala</button>' : ''}
+        <button type="button" class="chip-btn vault-edit-btn">✏️ Düzenle</button>
+        ${!entry.isDefault ? '<button type="button" class="text-btn text-btn--danger vault-delete-btn">Sil</button>' : ''}
+      </div>
+    `;
+
+    card.querySelector('.vault-oneclick-btn').addEventListener('click', () => oneClickLogin(entry));
+    card.querySelector('.vault-copy-user')?.addEventListener('click', () =>
+      copyTextSafely(entry.username, `${entry.name} kullanıcı adı kopyalandı`)
+    );
+    card.querySelector('.vault-copy-pass')?.addEventListener('click', () =>
+      copyTextSafely(entry.password, `${entry.name} şifresi kopyalandı`)
+    );
+    card.querySelector('.vault-edit-btn').addEventListener('click', () => openVaultForm(entry));
+    card.querySelector('.vault-delete-btn')?.addEventListener('click', () => deleteVaultEntry(entry.id));
+
+    els.vaultList.appendChild(card);
+  });
+}
+
 function bindEvents() {
   els.themeToggleBtn.addEventListener('click', toggleTheme);
+  els.headerShortcutsBtn?.addEventListener('click', () => switchTab('shortcuts'));
 
   els.navButtons.forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1130,13 +1508,58 @@ function bindEvents() {
     showToast('Gmail Client ID kaydedildi');
   });
 
+  // ChatGPT Sohbet olayları
+  els.chatForm.addEventListener('submit', sendChatMessage);
+  els.chatOpenWebBtn.addEventListener('click', openExternalChatGpt);
+  els.goToSettingsFromChat.addEventListener('click', () => switchTab('settings'));
+  els.newChatBtn.addEventListener('click', () => {
+    state.chatMessages = [];
+    localStorage.removeItem(STORAGE_KEYS.chatHistory);
+    renderChatMessages();
+    showToast('Yeni sohbet başlatıldı');
+  });
+  els.chatStarterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      els.chatInput.value = btn.dataset.prompt || '';
+      els.chatInput.focus();
+    });
+  });
+
+  // Şifre Kasası olayları
+  els.vaultUnlockBtn.addEventListener('click', unlockOrSetupVault);
+  els.vaultPinInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      unlockOrSetupVault();
+    }
+  });
+  els.vaultLockBtn.addEventListener('click', lockVault);
+  els.vaultAddBtn.addEventListener('click', () => openVaultForm(null));
+  els.vaultSaveEntryBtn.addEventListener('click', saveVaultEntry);
+  els.vaultCancelEntryBtn.addEventListener('click', () => {
+    els.vaultFormCard.classList.add('hidden');
+  });
+  els.toggleVaultPasswordBtn.addEventListener('click', () => {
+    const isPassword = els.vaultPasswordInput.type === 'password';
+    els.vaultPasswordInput.type = isPassword ? 'text' : 'password';
+    els.toggleVaultPasswordBtn.textContent = isPassword ? 'Gizle' : 'Göster';
+  });
+  els.vaultResetPinBtn.addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEYS.encryptedVault);
+    lockVault();
+    showToast('Kasa sıfırlandı — yeni bir Ana PIN belirleyebilirsiniz.');
+  });
+
   els.resetAllBtn.addEventListener('click', () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     state.history = [];
     state.healthArchive = [];
+    state.chatMessages = [];
+    lockVault();
     syncSettingsUI();
     renderHistory();
     renderHealthArchive();
+    renderChatMessages();
     showToast('Tüm yerel veriler silindi');
   });
 }
@@ -1146,6 +1569,8 @@ function init() {
   syncSettingsUI();
   loadHistory();
   loadHealthArchive();
+  loadChatHistory();
+  syncVaultUI();
   switchHistoryView('health');
   initShortcutPreview();
   bindEvents();
