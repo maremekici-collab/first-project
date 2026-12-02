@@ -101,6 +101,24 @@
             placeholder="Örn: Son itiraz tarihim ne zaman? Ne yapmalıyım?"
           >
 
+          <div id="enabizQuickPrompts" class="demo-row mt-8 hidden">
+            <button type="button" id="quickSupplementBtn" class="chip-btn">💊 2 Yıllık Tedavi &amp; Takviye Analizi Sor</button>
+          </div>
+
+          <div id="enabizArchiveBox" class="archive-toggle-box mt-12 hidden">
+            <label class="archive-toggle-row" for="includeHealthArchiveToggle">
+              <input id="includeHealthArchiveToggle" type="checkbox" checked>
+              <span>
+                <strong>Son 2 Yıllık e-Nabız Arşivimi Dahil Et</strong>
+                <small id="healthArchiveSummaryHint" class="archive-hint">Arşivde 0 kayıt var — ChatGPT tüm geçmişi görür</small>
+              </span>
+            </label>
+            <div class="inline-actions mt-8">
+              <button type="button" id="saveToHealthArchiveBtn" class="chip-btn">+ Bu İçeriği Arşive Ekle</button>
+              <button type="button" id="openHealthArchiveBtn" class="text-btn">Sağlık Arşivini Yönet →</button>
+            </div>
+          </div>
+
           <button type="button" id="analyzeBtn" class="primary-btn mt-14">
             <span id="analyzeBtnText">Analiz Et</span>
           </button>
@@ -176,16 +194,96 @@
         </div>
       </section>
 
-      <!-- SEKME 3: GEÇMİŞ -->
+      <!-- SEKME 3: GEÇMİŞ & SAĞLIK ARŞİVİ -->
       <section id="tab-history" class="tab-panel" aria-labelledby="nav-history">
         <div class="card">
-          <div class="section-header-row">
-            <h2 class="card-title">Analiz Geçmişi</h2>
-            <button type="button" id="clearHistoryBtn" class="text-btn text-btn--danger">Tümünü Sil</button>
+          <div class="segmented-control" role="tablist" aria-label="Geçmiş Görünümü">
+            <button type="button" id="subtabHealthBtn" class="segmented-btn active" data-history-view="health">🧬 e-Nabız Arşivi (2 Yıl)</button>
+            <button type="button" id="subtabHistoryBtn" class="segmented-btn" data-history-view="analyses">🗂️ Analiz Geçmişi</button>
           </div>
-          <input id="historySearchInput" type="search" placeholder="Geçmiş analizlerde ara..." class="mt-10">
-          <div id="historyList" class="item-list mt-12">
-            <div class="empty-state">Henüz kaydedilmiş bir analiz yok.</div>
+        </div>
+
+        <div id="healthArchiveView">
+          <div class="card">
+            <div class="section-header-row">
+              <div>
+                <h2 class="card-title">e-Nabız Sağlık Arşivim (Son 2 Yıl)</h2>
+                <p class="helper-text">
+                  Buraya eklediğiniz tüm tahlil, reçete/ilaç ve raporlar <strong>e-Nabız</strong> analizlerinde otomatik olarak ChatGPT'ye gönderilir.
+                </p>
+              </div>
+              <span id="healthArchiveCountBadge" class="badge">0 kayıt</span>
+            </div>
+
+            <div class="archive-form-grid mt-12">
+              <div>
+                <label for="archiveCategorySelect" class="section-label">Kayıt Türü</label>
+                <select id="archiveCategorySelect">
+                  <option value="tahlil">Tahlil Sonucu</option>
+                  <option value="recete">Reçete / İlaç</option>
+                  <option value="rapor">Rapor / Epikriz</option>
+                  <option value="muayene">Muayene / Ziyaret</option>
+                </select>
+              </div>
+              <div>
+                <label for="archiveDateInput" class="section-label">Tarih</label>
+                <input id="archiveDateInput" type="date">
+              </div>
+            </div>
+
+            <label for="archiveTitleInput" class="section-label mt-10">Başlık (İsteğe Bağlı)</label>
+            <input id="archiveTitleInput" type="text" placeholder="Örn: Dahiliye Kan Tahlili / Reçete">
+
+            <label for="archiveBulkFileInput" class="upload-zone mt-10">
+              <input id="archiveBulkFileInput" type="file" accept=".pdf,.txt,application/pdf,text/plain" multiple hidden>
+              <span class="upload-zone__icon">📄</span>
+              <span class="upload-zone__text">e-Nabız PDF / Metin Dosyalarını Toplu Ekle</span>
+              <span class="upload-zone__sub">50 sayfaya kadar PDF metnini otomatik çıkarır</span>
+            </label>
+
+            <label for="archiveContentInput" class="section-label mt-10">Tahlil / Reçete / Tedavi Metni</label>
+            <textarea id="archiveContentInput" rows="4" placeholder="e-Nabız'dan kopyaladığınız tahlil veya reçete detaylarını buraya yapıştırın..."></textarea>
+
+            <div class="inline-actions mt-12">
+              <button type="button" id="addHealthRecordBtn" class="primary-btn">Arşive Kaydet</button>
+            </div>
+
+            <details class="details-box mt-12">
+              <summary>e-Nabız'dan Son 2 Yıllık Veriyi Tek Seferde Nasıl Alırım?</summary>
+              <ol>
+                <li>iPhone Safari'den <strong>enabiz.gov.tr</strong>'ye e-Devlet ile giriş yapın.</li>
+                <li><strong>Tahlillerim</strong> ve <strong>Reçetelerim</strong> bölümlerini açın; son 2 yıla ait dökümleri <strong>Paylaş → Yazdır → PDF Olarak Dosyalara Kaydet</strong> ile kaydedin (veya metni kopyalayın).</li>
+                <li>Yukarıdaki <strong>PDF / Metin Dosyalarını Toplu Ekle</strong> alanından dosyaları seçip arşive ekleyin.</li>
+                <li><strong>Analiz</strong> sekmesine dönüp <em>"Son 2 yıllık tedavimi analiz et, hangi takviyeyi almalıyım?"</em> diye sorun.</li>
+              </ol>
+            </details>
+          </div>
+
+          <div class="card">
+            <div class="section-header-row">
+              <h3 class="card-title">Kayıtlı Sağlık Geçmişi</h3>
+              <div class="inline-actions">
+                <button type="button" id="exportHealthArchiveBtn" class="chip-btn">Yedek İndir</button>
+                <label class="chip-btn" for="importHealthArchiveInput">Yedek Yükle<input id="importHealthArchiveInput" type="file" accept=".json,application/json" hidden></label>
+                <button type="button" id="clearHealthArchiveBtn" class="text-btn text-btn--danger">Temizle</button>
+              </div>
+            </div>
+            <div id="healthArchiveList" class="item-list mt-12">
+              <div class="empty-state">Henüz e-Nabız arşiv kaydı eklenmedi.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="analysisHistoryView" class="hidden">
+          <div class="card">
+            <div class="section-header-row">
+              <h2 class="card-title">Analiz Geçmişi</h2>
+              <button type="button" id="clearHistoryBtn" class="text-btn text-btn--danger">Tümünü Sil</button>
+            </div>
+            <input id="historySearchInput" type="search" placeholder="Geçmiş analizlerde ara..." class="mt-10">
+            <div id="historyList" class="item-list mt-12">
+              <div class="empty-state">Henüz kaydedilmiş bir analiz yok.</div>
+            </div>
           </div>
         </div>
       </section>

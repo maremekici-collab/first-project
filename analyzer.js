@@ -150,22 +150,80 @@ export function classifySourceFromText(text = '') {
   return 'gmail';
 }
 
-export function buildChatGptPrompt(source, text, question = '') {
+export function buildChatGptPrompt(source, text, question = '', archiveContext = '') {
   const profile = SOURCE_PROFILES[source] || SOURCE_PROFILES.gmail;
   const parts = [
     `[Kaynak: ${profile.label}]`,
     profile.systemPrompt,
     '',
-    '--- İNCELENECEK İÇERİK ---',
-    text.trim() || '(Görsel veya ek dosya incelenecek)'
+    '--- İNCELENECEK GÜNCEL İÇERİK ---',
+    text.trim() || '(Görsel, ek dosya veya sağlık arşivi incelenecek)'
   ];
+  if (archiveContext && archiveContext.trim()) {
+    parts.push('', '--- SON 2 YILLIK e-NABIZ SAĞLIK ARŞİVİ (KRONOLOJİK) ---', archiveContext.trim());
+  }
   if (question.trim()) {
     parts.push('', `--- KULLANICI SORUSU ---`, question.trim());
   }
   return parts.join('\n');
 }
 
-export function buildLocalAnalysis(source, text, question = '', files = []) {
+export const HEALTH_CATEGORY_LABELS = {
+  tahlil: 'Tahlil',
+  recete: 'Reçete / İlaç',
+  rapor: 'Rapor / Epikriz',
+  muayene: 'Muayene / Ziyaret'
+};
+
+/**
+ * Kayıtları referans tarihe göre son 2 yıl (730 gün) içinde filtreler ve eskiden yeniye sıralar.
+ */
+export function filterLastTwoYears(records = [], referenceDate = new Date()) {
+  const refMs = referenceDate instanceof Date ? referenceDate.getTime() : new Date(referenceDate).getTime();
+  const cutoffMs = refMs - 730 * 24 * 60 * 60 * 1000;
+
+  return [...(records || [])]
+    .filter((rec) => {
+      const dateStr = rec?.recordDate || rec?.createdAt;
+      if (!dateStr) return true;
+      const ts = new Date(dateStr).getTime();
+      if (Number.isNaN(ts)) return true;
+      return ts >= cutoffMs && ts <= refMs + 24 * 60 * 60 * 1000;
+    })
+    .sort((a, b) => {
+      const ta = new Date(a?.recordDate || a?.createdAt || 0).getTime();
+      const tb = new Date(b?.recordDate || b?.createdAt || 0).getTime();
+      return ta - tb;
+    });
+}
+
+/**
+ * Son 2 yıllık e-Nabız kayıtlarını ChatGPT bağlamına uygun kronolojik metne dönüştürür.
+ */
+export function buildHealthArchiveContext(records = [], maxChars = 18000, referenceDate = new Date()) {
+  const recent = filterLastTwoYears(records, referenceDate);
+  if (recent.length === 0) return '';
+
+  const blocks = [];
+  let totalLen = 0;
+
+  for (const rec of recent) {
+    const catLabel = HEALTH_CATEGORY_LABELS[rec.category] || 'Kayıt';
+    const dateLabel = rec.recordDate || (rec.createdAt ? rec.createdAt.slice(0, 10) : 'Tarihsiz');
+    const title = rec.title ? ` · ${rec.title}` : '';
+    const block = `[${dateLabel} | ${catLabel}${title}]\n${String(rec.content || '').trim()}`;
+    if (totalLen + block.length + 2 > maxChars && blocks.length > 0) {
+      blocks.push('... (Daha eski kayıtlar karakter sınırı nedeniyle kısaltıldı)');
+      break;
+    }
+    blocks.push(block);
+    totalLen += block.length + 2;
+  }
+
+  return blocks.join('\n\n');
+}
+
+export function buildLocalAnalysis(source, text, question = '', files = [], archiveRecords = []) {
   const meta = extractMetadata(text);
   const profile = SOURCE_PROFILES[source] || SOURCE_PROFILES.gmail;
   const lines = [];
@@ -185,6 +243,11 @@ export function buildLocalAnalysis(source, text, question = '', files = []) {
     }
   }
 
+  if (source === 'enabiz' && archiveRecords.length > 0) {
+    const recent = filterLastTwoYears(archiveRecords);
+    lines.push(`• Son 2 Yıllık e-Nabız Arşivi: ${recent.length} kayıt analize dahil edildi.`);
+  }
+
   if (meta.fileNumbers.length) {
     lines.push(`• Tespit Edilen Dosya/Esas No: ${meta.fileNumbers.join(', ')}`);
   }
@@ -198,14 +261,21 @@ export function buildLocalAnalysis(source, text, question = '', files = []) {
     lines.push(`• Tespit Edilen Tutarlar: ${meta.amounts.join(', ')}`);
   }
 
-  if (source === 'enabiz' && text.trim()) {
-    const flagged = text
+  if (source === 'enabiz') {
+    const combinedText = [
+      text,
+      ...filterLastTwoYears(archiveRecords).map((r) => `[${r.recordDate || ''}] ${r.content || ''}`)
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const flagged = combinedText
       .split(/\r?\n/)
       .filter((line) => /(düşük|yüksek|pozitif|anormal|referans dışı)/i.test(line));
     if (flagged.length) {
       lines.push('');
-      lines.push('🩺 Dikkat Çeken Satırlar:');
-      flagged.forEach((f) => lines.push(`  - ${f.trim()}`));
+      lines.push('🩺 Dikkat Çeken Satırlar (Güncel + Arşiv):');
+      [...new Set(flagged.map((f) => f.trim()))].slice(0, 12).forEach((f) => lines.push(`  - ${f}`));
     }
   }
 
