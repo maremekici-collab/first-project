@@ -10,6 +10,13 @@ import {
   filterLastTwoYears,
   buildHealthArchiveContext
 } from './analyzer.js';
+import {
+  createInitialVaultEntries,
+  normalizePortalUrl,
+  maskSecret,
+  encryptVault,
+  decryptVault
+} from './vault.js';
 
 const STORAGE_KEYS = {
   openaiKey: 'resmi_asistan_openai_key',
@@ -17,6 +24,8 @@ const STORAGE_KEYS = {
   googleClientId: 'resmi_asistan_google_client_id',
   history: 'resmi_asistan_history',
   healthArchive: 'resmi_asistan_health_archive',
+  chatHistory: 'resmi_asistan_chat_history',
+  encryptedVault: 'resmi_asistan_encrypted_vault',
   theme: 'resmi_asistan_theme'
 };
 
@@ -25,12 +34,16 @@ const state = {
   files: [],
   currentResult: null,
   followupMessages: [],
+  chatMessages: [],
   gmailToken: null,
   gmailMessages: [],
   gmailFilter: 'all',
   history: [],
   healthArchive: [],
-  historyView: 'health'
+  historyView: 'health',
+  vaultUnlocked: false,
+  vaultPin: null,
+  vaultEntries: []
 };
 
 const els = {
