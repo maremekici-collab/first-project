@@ -1,11 +1,14 @@
 import {
   SOURCE_PROFILES,
   DEMO_SAMPLES,
+  HEALTH_CATEGORY_LABELS,
   extractMetadata,
   classifySourceFromText,
   buildChatGptPrompt,
   buildLocalAnalysis,
-  buildIcsContent
+  buildIcsContent,
+  filterLastTwoYears,
+  buildHealthArchiveContext
 } from './analyzer.js';
 
 const STORAGE_KEYS = {
@@ -13,6 +16,7 @@ const STORAGE_KEYS = {
   openaiModel: 'resmi_asistan_openai_model',
   googleClientId: 'resmi_asistan_google_client_id',
   history: 'resmi_asistan_history',
+  healthArchive: 'resmi_asistan_health_archive',
   theme: 'resmi_asistan_theme'
 };
 
@@ -24,7 +28,9 @@ const state = {
   gmailToken: null,
   gmailMessages: [],
   gmailFilter: 'all',
-  history: []
+  history: [],
+  healthArchive: [],
+  historyView: 'health'
 };
 
 const els = {
@@ -41,6 +47,13 @@ const els = {
   clearInputBtn: document.getElementById('clearInputBtn'),
   contentInput: document.getElementById('contentInput'),
   questionInput: document.getElementById('questionInput'),
+  enabizQuickPrompts: document.getElementById('enabizQuickPrompts'),
+  quickSupplementBtn: document.getElementById('quickSupplementBtn'),
+  enabizArchiveBox: document.getElementById('enabizArchiveBox'),
+  includeHealthArchiveToggle: document.getElementById('includeHealthArchiveToggle'),
+  healthArchiveSummaryHint: document.getElementById('healthArchiveSummaryHint'),
+  saveToHealthArchiveBtn: document.getElementById('saveToHealthArchiveBtn'),
+  openHealthArchiveBtn: document.getElementById('openHealthArchiveBtn'),
   analyzeBtn: document.getElementById('analyzeBtn'),
   analyzeBtnText: document.getElementById('analyzeBtnText'),
   modeHint: document.getElementById('modeHint'),
@@ -69,6 +82,21 @@ const els = {
   historySearchInput: document.getElementById('historySearchInput'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
   historyList: document.getElementById('historyList'),
+  subtabHealthBtn: document.getElementById('subtabHealthBtn'),
+  subtabHistoryBtn: document.getElementById('subtabHistoryBtn'),
+  healthArchiveView: document.getElementById('healthArchiveView'),
+  analysisHistoryView: document.getElementById('analysisHistoryView'),
+  healthArchiveCountBadge: document.getElementById('healthArchiveCountBadge'),
+  archiveCategorySelect: document.getElementById('archiveCategorySelect'),
+  archiveDateInput: document.getElementById('archiveDateInput'),
+  archiveTitleInput: document.getElementById('archiveTitleInput'),
+  archiveBulkFileInput: document.getElementById('archiveBulkFileInput'),
+  archiveContentInput: document.getElementById('archiveContentInput'),
+  addHealthRecordBtn: document.getElementById('addHealthRecordBtn'),
+  exportHealthArchiveBtn: document.getElementById('exportHealthArchiveBtn'),
+  importHealthArchiveInput: document.getElementById('importHealthArchiveInput'),
+  clearHealthArchiveBtn: document.getElementById('clearHealthArchiveBtn'),
+  healthArchiveList: document.getElementById('healthArchiveList'),
   shortcutUrlPreview: document.getElementById('shortcutUrlPreview'),
   copyShortcutUrlBtn: document.getElementById('copyShortcutUrlBtn'),
   testShortcutBtn: document.getElementById('testShortcutBtn'),
@@ -133,6 +161,18 @@ function selectSource(source) {
   els.sourceChips.forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.source === state.source);
   });
+  const isEnabiz = state.source === 'enabiz';
+  els.enabizQuickPrompts.classList.toggle('hidden', !isEnabiz);
+  els.enabizArchiveBox.classList.toggle('hidden', !isEnabiz);
+}
+
+async function copyTextSafely(text, successMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(successMsg);
+  } catch {
+    showToast('Pano izni verilemedi; metni elle seçip kopyalayabilirsiniz.');
+  }
 }
 
 function syncSettingsUI() {
