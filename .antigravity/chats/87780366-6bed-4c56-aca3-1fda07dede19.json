@@ -268,6 +268,30 @@
       "created_at": "2026-12-02T02:43:32.638Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "f5a7645d-cd21-4f83-8150-1c5fab132ef7",
+      "role": "user",
+      "content": "Kur",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-02T02:45:29.093Z",
+      "sender": "ios",
+      "is_cancelled": false
+    },
+    {
+      "id": "b612ae01-44e8-45e1-8c9b-dcd3f9fca221",
+      "role": "agent",
+      "content": "Uygulama ek kurulum veya sunucu gerektirmeyen bir **PWA (Web Uygulaması)** olarak hazır ve şu adreste otomatik olarak yayında:\n\n👉 https://antigravity.luch.dev/site/de05ea24-66b5-4693-a1cd-1ed1844e8f56/dfb60623d67c712f7088aa02/\n\n### iPhone 14'e Uygulama Gibi Kurmak İçin:\n1. Yukarıdaki bağlantıyı iPhone'unuzda **Safari** ile açın.\n2. Alt ortadaki **Paylaş (↑)** simgesine dokunun.\n3. **\"Ana Ekrana Ekle\"** seçeneğine dokunun — uygulama simgesi ana ekranınıza eklenecektir.\n\n### İlk Kullanım Adımları:\n- **🔐 Girişler sekmesi**: En az 4 haneli bir **Ana PIN** oluşturun; ardından e-Devlet, UYAP, e-Nabız, Gmail ve ChatGPT kartlarındaki **✏️ Düzenle** düğmesiyle kullanıcı adı/şifrelerinizi kaydedip **🚀 Tek Tıkla Giriş** ile kullanabilirsiniz.\n- **🤖 ChatGPT sekmesi**: **⚙️ Ayarlar** sekmesinden OpenAI API anahtarınızı girerseniz doğrudan uygulama içinden sohbet edebilirsiniz; anahtar girmezseniz **Kopyala & ChatGPT.com'u Aç** düğmesiyle ücretsiz devam edebilirsiniz.",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "f5a7645d-cd21-4f83-8150-1c5fab132ef7",
+      "created_at": "2026-12-02T02:45:40.839Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
