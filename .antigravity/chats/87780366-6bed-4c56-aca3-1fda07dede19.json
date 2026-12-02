@@ -3,6 +3,43 @@
   "name": "@gmail",
   "createdAt": "2026-12-02T00:52:21.530Z",
   "filename": "87780366-6bed-4c56-aca3-1fda07dede19.json",
-  "geminiStarted": false,
-  "messages": []
+  "geminiStarted": true,
+  "messages": [
+    {
+      "id": "3e45e0ab-7ed3-48d6-a6ac-64fc8f087bcf",
+      "role": "user",
+      "content": "@gmail",
+      "status": "pending",
+      "model": "gemini-3.6-flash-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-02T00:53:04.383Z",
+      "sender": "ios",
+      "is_cancelled": false
+    },
+    {
+      "id": "89f2da20-d5c9-4e40-8294-6b4f71ba7e0d",
+      "role": "agent",
+      "content": "It looks like your message only included `/plan` and `@gmail` without details on what you'd like to build or do.\n\nCould you share a bit more about what you have in mind? For example:\n- Are you looking to build a **Gmail-integrated web app** (e.g., an inbox viewer, email sender, or newsletter/automation tool), or a **Gmail UI clone**?\n- If you want to connect to the real **Gmail API**, what features do you need (reading emails, sending, searching, OAuth setup)?\n- Any preferred tech stack (e.g., Next.js, React, plain HTML/JS, Node.js, Python)?\n\nOnce you share the details, I can put together a detailed implementation plan for your review.",
+      "status": "completed",
+      "model": "gemini-3.6-flash-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "3e45e0ab-7ed3-48d6-a6ac-64fc8f087bcf",
+      "created_at": "2026-12-02T00:53:14.817Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    },
+    {
+      "id": "0476e9b6-35f0-4ad6-8b97-62e3455d617a",
+      "role": "user",
+      "content": "Türkçe",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-02T00:53:14.818Z",
+      "sender": "ios",
+      "is_cancelled": false
+    }
+  ]
 }
