@@ -148,6 +148,18 @@
       "created_at": "2026-12-02T01:00:35.394Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "46e91a39-8f8a-4a2c-a926-7dd21a3744cc",
+      "role": "user",
+      "content": "Devam et kaldığın yerden",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-02T01:03:55.699Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
