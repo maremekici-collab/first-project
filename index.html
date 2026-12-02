@@ -160,7 +160,132 @@
         </div>
       </section>
 
-      <!-- SEKME 2: GMAIL -->
+      <!-- SEKME 2: CHATGPT SOHBET -->
+      <section id="tab-chat" class="tab-panel" aria-labelledby="nav-chat">
+        <div class="card">
+          <div class="section-header-row">
+            <div>
+              <h2 class="card-title">ChatGPT ile Sohbet</h2>
+              <p class="helper-text">Hukuki, resmi işlem, sağlık veya günlük sorularınızı doğrudan burada sorun.</p>
+            </div>
+            <button type="button" id="newChatBtn" class="chip-btn">🔄 Yeni Sohbet</button>
+          </div>
+
+          <div id="chatNoKeyBanner" class="info-box mt-12">
+            <strong>OpenAI API Anahtarı Girilmedi:</strong> Doğrudan sohbet için <em>Ayarlar</em>'dan API anahtarı ekleyebilir veya aşağıdaki <strong>"Kopyala &amp; ChatGPT.com'u Aç"</strong> düğmesiyle ücretsiz ChatGPT web/uygulamasında devam edebilirsiniz.
+            <div class="inline-actions mt-8">
+              <button type="button" id="goToSettingsFromChat" class="text-btn">Ayarlar'a Git →</button>
+            </div>
+          </div>
+
+          <div class="chat-context-bar mt-12">
+            <label class="chat-context-chip">
+              <input id="chatIncludeHealthToggle" type="checkbox">
+              <span>🧬 e-Nabız Arşivimi Dahil Et</span>
+            </label>
+            <label class="chat-context-chip">
+              <input id="chatIncludeLastAnalysisToggle" type="checkbox">
+              <span>📄 Son Analizimi Dahil Et</span>
+            </label>
+          </div>
+
+          <div class="demo-row mt-10">
+            <span class="demo-row__label">Hızlı Başlat:</span>
+            <button type="button" class="chip-btn chat-starter-btn" data-prompt="UYAP'ta hakkımda açılmış bir icra veya dava dosyası varsa ne yapmalıyım?">⚖️ UYAP Rehberi</button>
+            <button type="button" class="chip-btn chat-starter-btn" data-prompt="Son 2 yıllık e-Nabız tahlillerime ve ilaçlarıma göre dikkat etmem gereken bir şey var mı?">🩺 Sağlık Özeti</button>
+            <button type="button" class="chip-btn chat-starter-btn" data-prompt="e-Devlet üzerinden resmi bir dilekçe veya itiraz yazısı hazırlamama yardım et.">🏛️ Dilekçe Yaz</button>
+          </div>
+        </div>
+
+        <div class="card chat-card">
+          <div id="chatMessages" class="chat-thread" aria-live="polite">
+            <div class="empty-state">Merhaba! Ben Resmi Asistan ChatGPT. Aşağıya sorunuzu yazın veya yukarıdan hızlı bir konu seçin.</div>
+          </div>
+
+          <form id="chatForm" class="chat-composer mt-12">
+            <textarea
+              id="chatInput"
+              rows="2"
+              placeholder="ChatGPT'ye bir şey sorun..."
+            ></textarea>
+            <div class="chat-composer-actions">
+              <button type="submit" id="chatSendBtn" class="primary-btn">Gönder</button>
+              <button type="button" id="chatOpenWebBtn" class="secondary-btn">🤖 Kopyala &amp; ChatGPT.com'u Aç</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- SEKME 3: ŞİFRE KASASI & TEK TIKLA GİRİŞ -->
+      <section id="tab-vault" class="tab-panel" aria-labelledby="nav-vault">
+        <div class="card">
+          <div class="section-header-row">
+            <div>
+              <h2 class="card-title">Şifre Kasası &amp; Tek Tıkla Giriş</h2>
+              <p class="helper-text">
+                Şifreleriniz yalnızca bu cihazda <strong>Ana PIN ile AES-GCM</strong> şifreli saklanır.
+                <em>"Tek Tıkla Giriş"</em> şifreyi panoya kopyalar ve resmi giriş sayfasını doğrudan açar.
+              </p>
+            </div>
+            <span id="vaultStatusPill" class="status-pill status-pill--muted">Kilitli</span>
+          </div>
+
+          <!-- Kasa İlk Kurulum / Kilit Açma -->
+          <div id="vaultLockView" class="vault-lock-box mt-12">
+            <label for="vaultPinInput" class="section-label" id="vaultPinLabel">Ana PIN Girin</label>
+            <p id="vaultPinHint" class="helper-text mt-4">
+              Şifrelerinizi korumak için en az 4 karakterli bir Ana PIN belirleyin.
+            </p>
+            <div class="input-with-btn mt-8">
+              <input id="vaultPinInput" type="password" inputmode="numeric" placeholder="Örn: 1234 veya şifreniz" autocomplete="off">
+              <button type="button" id="vaultUnlockBtn" class="small-primary-btn">Kasayı Aç</button>
+            </div>
+            <div id="vaultResetRow" class="inline-actions mt-10 hidden">
+              <button type="button" id="vaultResetPinBtn" class="text-btn text-btn--danger">PIN'i Unuttum (Kasayı Sıfırla)</button>
+            </div>
+          </div>
+
+          <!-- Kasa Açık Görünüm -->
+          <div id="vaultUnlockedView" class="hidden mt-12">
+            <div class="inline-actions">
+              <button type="button" id="vaultAddBtn" class="primary-btn">+ Yeni Site / Şifre Ekle</button>
+              <button type="button" id="vaultLockBtn" class="secondary-btn">🔒 Kilitle</button>
+            </div>
+
+            <div id="vaultFormCard" class="archive-toggle-box mt-12 hidden">
+              <h3 id="vaultFormTitle" class="card-title">Site Bilgilerini Düzenle</h3>
+              <input id="vaultEditId" type="hidden">
+
+              <label for="vaultNameInput" class="section-label mt-10">Site / Uygulama Adı</label>
+              <input id="vaultNameInput" type="text" placeholder="Örn: e-Devlet Kapısı">
+
+              <label for="vaultUrlInput" class="section-label mt-10">Giriş Adresi (URL)</label>
+              <input id="vaultUrlInput" type="url" placeholder="https://giris.turkiye.gov.tr/">
+
+              <label for="vaultUsernameInput" class="section-label mt-10">Kullanıcı Adı / T.C. Kimlik / E-posta</label>
+              <input id="vaultUsernameInput" type="text" placeholder="Örn: 12345678901 veya ad@gmail.com" autocomplete="off">
+
+              <label for="vaultPasswordInput" class="section-label mt-10">Şifre</label>
+              <div class="input-with-btn">
+                <input id="vaultPasswordInput" type="password" placeholder="Şifreniz" autocomplete="off">
+                <button type="button" id="toggleVaultPasswordBtn" class="small-secondary-btn">Göster</button>
+              </div>
+
+              <label for="vaultNoteInput" class="section-label mt-10">Kısa Not (İsteğe Bağlı)</label>
+              <input id="vaultNoteInput" type="text" placeholder="Örn: SMS doğrulamalı giriş">
+
+              <div class="inline-actions mt-12">
+                <button type="button" id="vaultSaveEntryBtn" class="primary-btn">Kaydet</button>
+                <button type="button" id="vaultCancelEntryBtn" class="secondary-btn">Vazgeç</button>
+              </div>
+            </div>
+
+            <div id="vaultList" class="item-list mt-12"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 4: GMAIL -->
       <section id="tab-gmail" class="tab-panel" aria-labelledby="nav-gmail">
         <div class="card">
           <div class="section-header-row">
