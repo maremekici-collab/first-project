@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Resmi Asistan İkonu">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f4c81"/>
+      <stop offset="55%" stop-color="#1a73e8"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="96" y="104" width="260" height="304" rx="28" fill="#ffffff" opacity="0.96"/>
+  <rect x="132" y="156" width="144" height="22" rx="11" fill="#1a73e8" opacity="0.85"/>
+  <rect x="132" y="206" width="188" height="16" rx="8" fill="#64748b" opacity="0.55"/>
+  <rect x="132" y="242" width="164" height="16" rx="8" fill="#64748b" opacity="0.55"/>
+  <rect x="132" y="278" width="128" height="16" rx="8" fill="#64748b" opacity="0.55"/>
+  <circle cx="356" cy="336" r="88" fill="#0f172a"/>
+  <path d="M356 274 L372 320 L418 336 L372 352 L356 398 L340 352 L294 336 L340 320 Z" fill="url(#spark)"/>
+</svg>
