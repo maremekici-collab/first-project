@@ -172,6 +172,18 @@
       "created_at": "2026-12-02T01:04:51.695Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "3642c61d-636a-466f-b359-cfa46f7ea6c9",
+      "role": "user",
+      "content": "Chat gbt e e nabız da son 2 yıllık. Tedavimi analiz et ve fikrini söyle hangi takviye almam gerek dediğim zaman yaptığın şeyde herşeyi görebilmesini istiyorum",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-02T01:07:19.717Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
